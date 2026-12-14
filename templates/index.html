@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>温控炉监控中心 · Furnace Control</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <!-- ============ Header ============ -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">&#9737;</div>
+      <div>
+        <h1>温控炉监控中心</h1>
+        <p>KJMTI 管式炉 &middot; 宇电 AI-858 &middot; 无线链路</p>
+      </div>
+    </div>
+    <div class="conn-box">
+      <span id="connDot" class="dot dot-off"></span>
+      <span id="connText" class="conn-text">未连接</span>
+      <span class="conn-sep">|</span>
+      <label class="port-label">串口</label>
+      <select id="portSelect" class="port-select" title="串口设备"><option>COM6</option></select>
+      <select id="modeSelect" class="port-select" title="链路模式">
+        <option value="1">无线 8N1</option>
+        <option value="0">直连 8E1</option>
+      </select>
+      <input id="baudInput" type="number" class="cfg-input" value="19200" title="波特率" style="width:64px">
+      <input id="addrInput" type="number" class="cfg-input" value="1" title="仪表地址" min="0" max="255" style="width:42px">
+      <button id="btnConnect" class="btn btn-sm btn-primary">连接</button>
+      <button id="btnDisconnect" class="btn btn-sm btn-ghost">断开</button>
+    </div>
+  </header>
+
+  <!-- ============ Live metric cards ============ -->
+  <section class="metrics">
+    <div class="metric pv-card">
+      <div class="metric-label">实测温度 PV</div>
+      <div class="metric-value"><span id="pvVal">--.-</span><small>&deg;C</small></div>
+      <div class="metric-sub" id="pvSub">等待数据</div>
+    </div>
+    <div class="metric sv-card">
+      <div class="metric-label">目标温度 SV</div>
+      <div class="metric-value"><span id="svVal">--.-</span><small>&deg;C</small></div>
+      <div class="metric-sub" id="svSub">设定值</div>
+    </div>
+    <div class="metric mv-card">
+      <div class="metric-label">加热输出 MV</div>
+      <div class="metric-value"><span id="mvVal">--</span><small>%</small></div>
+      <div class="bar"><div id="mvBar" class="bar-fill"></div></div>
+    </div>
+    <div class="metric phase-card">
+      <div class="metric-label">运行状态</div>
+      <div class="metric-value phase-val"><span id="phaseVal">空闲</span></div>
+      <div class="metric-sub" id="phaseSub">已运行 <span id="elapsed">0.0</span> min</div>
+    </div>
+  </section>
+
+  <!-- ============ Main grid ============ -->
+  <div class="grid">
+    <!-- Chart panel -->
+    <section class="panel chart-panel">
+      <div class="panel-head">
+        <h2>实时温度曲线</h2>
+        <div class="chart-controls">
+          <span class="legend"><i class="lg lg-pv"></i>PV 实测</span>
+          <span class="legend"><i class="lg lg-sv"></i>SV 目标</span>
+          <span class="legend"><i class="lg lg-mv"></i>MV 功率</span>
+          <button id="btnPause" class="btn btn-xs btn-ghost">暂停</button>
+        </div>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="liveChart"></canvas>
+        <div id="chartEmpty" class="chart-empty">连接炉子后开始实时绘图</div>
+      </div>
+      <div class="chart-foot">
+        <span id="chartRange">时间范围: --</span>
+        <span>刷新: 2s</span>
+      </div>
+    </section>
+
+    <!-- Control panel -->
+    <section class="panel control-panel">
+      <div class="panel-head"><h2>温控程序</h2><span id="runBadge" class="badge badge-idle">待机</span></div>
+      <div class="form">
+        <div class="row">
+          <label>目标温度 <small>&deg;C</small></label>
+          <input id="inTarget" type="number" value="300" min="1" max="1200" step="1">
+        </div>
+        <div class="row-2">
+          <div>
+            <label>升温速率 <small>&deg;C/min</small></label>
+            <input id="inRate" type="number" value="15" min="0.5" max="100" step="0.5">
+          </div>
+          <div>
+            <label>保温 <small>min</small></label>
+            <input id="inHold" type="number" value="5" min="0" max="600" step="1">
+          </div>
+        </div>
+        <div class="row">
+          <label>冷却目标 <small>&deg;C（随炉冷却到此温度结束）</small></label>
+          <input id="inCool" type="number" value="40" min="1" max="1000" step="1">
+        </div>
+        <div class="row-2">
+          <div>
+            <label>提醒 1 <small>&deg;C</small></label>
+            <input id="inA1" type="number" value="500" min="0" max="1200" step="1">
+            <input id="inA1Msg" type="text" value="垫铝块" class="msg-input" placeholder="操作提示">
+          </div>
+          <div>
+            <label>提醒 2 <small>&deg;C</small></label>
+            <input id="inA2" type="number" value="400" min="0" max="1200" step="1">
+            <input id="inA2Msg" type="text" value="掀开炉盖" class="msg-input" placeholder="操作提示">
+          </div>
+        </div>
+        <div class="row">
+          <label>最长运行 <small>min（安全保护）</small></label>
+          <input id="inMaxRun" type="number" value="300" min="10" max="1000" step="10">
+        </div>
+        <div class="est" id="estText">预计：升温约 19 min + 保温 5 min + 随炉冷却</div>
+        <div class="btn-row">
+          <button id="btnStart" class="btn btn-primary btn-lg">&#9654; 启动程序</button>
+          <button id="btnStop" class="btn btn-danger btn-lg" disabled>&#9632; 停止</button>
+        </div>
+        <p class="warn-text">&#9888; 升温/保温阶段需保持连接；随炉冷却阶段断连不影响炉子。</p>
+      </div>
+    </section>
+
+    <!-- Event log -->
+    <section class="panel log-panel">
+      <div class="panel-head">
+        <h2>事件与提醒</h2>
+        <button id="btnClearLog" class="btn btn-xs btn-ghost">清空</button>
+      </div>
+      <div id="eventLog" class="event-log">
+        <div class="log-empty">暂无事件</div>
+      </div>
+    </section>
+
+    <!-- History panel -->
+    <section class="panel history-panel">
+      <div class="panel-head">
+        <h2>历史实验 <span class="head-hint">· 选中后导出曲线</span></h2>
+        <div class="head-actions">
+          <button id="btnExportJpg" class="btn btn-xs btn-primary" disabled>导出 JPG</button>
+          <button id="btnExportCsv" class="btn btn-xs btn-ghost" disabled>导出 CSV</button>
+          <button id="btnRefreshRuns" class="btn btn-xs btn-ghost">刷新</button>
+        </div>
+      </div>
+      <div class="history-body">
+        <div id="runList" class="run-list"><div class="log-empty">暂无历史数据</div></div>
+        <div class="history-chart-wrap">
+          <canvas id="historyChart"></canvas>
+          <div id="histEmpty" class="chart-empty">选择左侧实验查看曲线</div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Export dialog -->
+  <div id="exportModal" class="modal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>导出加热曲线 (JPG)</h3>
+        <button id="btnCloseModal" class="modal-x">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="ef-row">
+          <label>图表标题</label>
+          <input id="exTitle" type="text" placeholder="留空使用默认 (Heating Profile)">
+        </div>
+        <div class="ef-row">
+          <label>样式</label>
+          <div class="style-opts">
+            <label class="style-opt"><input type="radio" name="exStyle" value="literature" checked><span><b>文献风格</b><small>黑白serif · 阶段标注 · 期刊规范</small></span></label>
+            <label class="style-opt"><input type="radio" name="exStyle" value="color"><span><b>彩色风格</b><small>PV/SV/MV三色 · 功率填充</small></span></label>
+            <label class="style-opt"><input type="radio" name="exStyle" value="plain"><span><b>极简黑白</b><small>仅实测温度曲线</small></span></label>
+          </div>
+        </div>
+        <div class="ef-row ef-grid">
+          <div><label>分辨率 DPI</label>
+            <select id="exDpi"><option value="150">150 (屏幕)</option><option value="300" selected>300 (出版)</option><option value="600">600 (高精度)</option></select>
+          </div>
+          <div><label>语言</label>
+            <select id="exLang"><option value="en">English (期刊推荐)</option><option value="zh">中文</option></select>
+          </div>
+        </div>
+        <div class="ef-row ef-checks">
+          <label><input id="exMv" type="checkbox"> 显示功率 (MV) 右轴</label>
+          <label><input id="exGrid" type="checkbox" checked> 显示网格</label>
+        </div>
+        <div class="ef-preview-note">导出为高分辨率 JPG，可直接用于论文/报告。</div>
+      </div>
+      <div class="modal-foot">
+        <button id="btnCancelExport" class="btn btn-ghost">取消</button>
+        <button id="btnDoExport" class="btn btn-primary">生成并下载</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

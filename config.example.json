@@ -1,0 +1,21 @@
+{
+  "port": "COM6",
+  "baud": 19200,
+  "addr": 1,
+  "wireless": true,
+  "sample_sec": 2.0,
+  "host": "127.0.0.1",
+  "http_port": 8888,
+  "_comment": [
+    "复制本文件为 config.json 后按需修改；不修改也能用（内置默认值即下列值）。",
+    "优先级：环境变量 > config.json > 内置默认值。",
+    "port: 串口设备。Windows 用 COM3/COM6…；Linux/macOS 用 /dev/ttyUSB0、/dev/cu.usbserial…",
+    "baud: 波特率，宇电 AI-858 / TP5606 通常为 19200。",
+    "addr: AIBUS 仪表地址，单机通常为 1。",
+    "wireless: true = TP5606 无线透传（8N1 + DTR/RTS）；false = 直连串口（8E1）。",
+    "sample_sec: 实时采样间隔（秒）。",
+    "host: Web 服务监听地址，127.0.0.1 仅本机；0.0.0.0 允许局域网访问。",
+    "http_port: Web 服务端口。",
+    "也可用环境变量覆盖，例如: FURNACE_PORT=/dev/ttyUSB0 FURNACE_WIRELESS=false APP_PORT=9000 python app.py"
+  ]
+}

@@ -1,0 +1,4 @@
+# Normalize line endings in the repo; force LF for shell scripts.
+* text=auto
+*.sh text eol=lf
+*.bat text eol=crlf

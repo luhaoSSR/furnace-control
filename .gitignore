@@ -1,0 +1,28 @@
+# 设备专属配置（含串口号等），用 config.example.json 作模板
+config.json
+
+# 运行产生的数据与日志（示例数据除外）
+data/*.csv
+data/*.log
+data/alerts.log
+*.log
+!data/run-example-300C.csv
+
+# Python 缓存
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# 导出的测试图片
+*.jpg
+*.jpeg
+*.png
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
