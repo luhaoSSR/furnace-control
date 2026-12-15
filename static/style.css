@@ -71,6 +71,11 @@ body{font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif;background:va
 input[type=number]{width:100%}
 .row-2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
 .msg-input{width:100%;margin-top:6px;font-size:12px}
+.toggle-row{margin-bottom:12px}
+.check-label{display:flex!important;align-items:flex-start;gap:8px;cursor:pointer;padding:9px 11px;background:var(--bg2);border:1px solid var(--line);border-radius:6px;font-size:12px!important;color:var(--txt)!important;margin-bottom:0!important}
+.check-label input[type=checkbox]{margin-top:2px;width:16px;height:16px;accent-color:var(--accent);flex:none}
+.check-label small{color:var(--muted);font-size:11px}
+.toggle-row input[type=number]:disabled{opacity:.45}
 .est{background:var(--bg2);border:1px dashed var(--line);border-radius:6px;padding:8px 10px;font-size:11px;color:var(--muted);margin-bottom:14px}
 .btn-row{display:flex;gap:10px}
 .warn-text{font-size:11px;color:var(--warn);margin-top:12px;line-height:1.5}

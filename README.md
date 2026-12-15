@@ -12,6 +12,7 @@ A local web app for a KJMTI tube furnace with a Yudian **AI-858** controller, ta
 
 - **Live monitoring** — PV / SV / MV / status cards refreshed every 2 s, rolling PV/SV/MV chart.
 - **Temperature control** — set target, ramp rate, hold time, cool-down target; the controller runs its own PID after the app writes SV/SPr/Srun, so the furnace keeps regulating even if the link drops during ramp/hold.
+- **Full-power fastest ramp** — tick "⚡ 全功率最快升温" in the UI (or POST `full_power: true`). The app sets `SPr=0` (step, no rate limit) and `OPH=100` (no output limit) so the furnace heats at maximum power, then restores the original `OPH` when the run ends.
 - **Two alert checkpoints** — e.g. "500 °C → place aluminium block", "400 °C → open lid": audible beep + event-log entry as temperature falls through each threshold.
 - **Data logging** — every run saved to `data/run-<timestamp>.csv` (`elapsed_s,PV_C,SV_C,MV_pct,phase`).
 - **History replay** — browse past runs, shaded hold phase, with a built-in synthetic demo run so the UI is useful immediately after install.

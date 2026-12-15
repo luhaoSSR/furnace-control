@@ -98,6 +98,12 @@
             <input id="inHold" type="number" value="5" min="0" max="600" step="1">
           </div>
         </div>
+        <div class="row toggle-row">
+          <label class="check-label">
+            <input id="inFullPower" type="checkbox">
+            <span>&#9889; 全功率最快升温 <small>（SPr=0 阶跃 + 功率100%，忽略升温速率）</small></span>
+          </label>
+        </div>
         <div class="row">
           <label>冷却目标 <small>&deg;C（随炉冷却到此温度结束）</small></label>
           <input id="inCool" type="number" value="40" min="1" max="1000" step="1">

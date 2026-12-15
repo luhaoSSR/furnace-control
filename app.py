@@ -316,11 +316,16 @@ def _restore_params():
         (0x1B, 1), (0x2A, 0), (0x00, 0), (0x2B, 50),
         (0x18, 1), (0x1B, 0), (0x1B, 1), (0x18, 2),
     ]
+    # restore OPH if a full-power run changed it
+    orig = RUN.get('orig_oph')
+    if orig is not None:
+        seq.insert(0, (0x13, int(orig)))
     for code, val in seq:
         try: link.write(code, val)
         except Exception: pass
         time.sleep(0.15)
-    push_alert('参数已恢复（Pno=50, SPr=0, SV=0, AUTO/stop）', None, 'phase')
+    push_alert('参数已恢复（Pno=50, SPr=0, SV=0, AUTO/stop%s）'
+               % (', OPH=%d' % orig if orig is not None else ''), None, 'phase')
 
 
 # ================= startup / shutdown =================
@@ -426,17 +431,33 @@ def api_control_start():
         hold = float(d.get('hold_min', 5))
         coolto = float(d.get('cool_to', 40))
         maxrun = int(d.get('max_run_min', 300))
+        full_power = bool(d.get('full_power', False))
         pv0 = STATE['pv'] or 25
         if not (0 < target <= 1200): return jsonify({'ok':False,'msg':'目标温度超出范围'})
-        spr_raw = int(round(rate * 10))
+        # full-power mode: SPr=0 -> setpoint step -> instrument ramps at max rate;
+        # OPH=100 -> no output limit (save original for restore).
+        if full_power:
+            rate = 0
+            spr_raw = 0
+        else:
+            spr_raw = int(round(rate * 10))
         tgt_raw = int(round(target * STATE['dpt_scale']))
 
         fn = 'run-%s.csv' % datetime.datetime.now().strftime('%Y%m%d-%H%M%S')
         logpath = os.path.join(DATA, fn)
-        with open(logfile_safe(logpath), 'w', encoding='utf-8', newline='') as f:
+        with open(logpath, 'w', encoding='utf-8', newline='') as f:
             csv.writer(f).writerow(['elapsed_s','PV_C','SV_C','MV_pct','phase'])
 
         # write instrument params: Pno=0, SPr, SV, Srun=run
+        orig_oph = None
+        if full_power:
+            try:
+                o = link.read(0x13)  # OPH
+                if o and o.get('DAT') is not None:
+                    orig_oph = int(o['DAT'])
+            except Exception:
+                orig_oph = None
+            link.write(0x13, 100)   # OPH=100% (full power)
         link.write(0x2B, 0)
         link.write(0x2A, spr_raw)
         link.write(0x00, tgt_raw)
@@ -445,7 +466,8 @@ def api_control_start():
         RUN.update({
             'active': True, 'phase': 'ramp', 'start_ts': time.time(),
             'elapsed_s': 0, 'logfile': logpath, 'target_c': target,
-            'hold_min': hold, 'cool_to': cool_to, 'max_run_min': maxrun,
+            'hold_min': hold, 'cool_to': coolto, 'max_run_min': maxrun,
+            'full_power': full_power, 'orig_oph': orig_oph,
             'alert1_c': float(d.get('alert1_c', 0) or 0),
             'alert1_msg': d.get('alert1_msg', '请操作'),
             'alert2_c': int(d.get('alert2_c', 0) or 0),
@@ -453,9 +475,11 @@ def api_control_start():
             'fired1': False, 'fired2': False, 'abort': None,
             'hold_start': None,
         })
-        push_alert('实验启动：升温到 %.0f°C (%.1f°C/min) → 保温 %g min → 冷却到 %.0f°C'
-                   % (target, rate, hold, cool_to), pv, 'phase')
-        return jsonify({'ok': True, 'msg': '实验已启动', 'logfile': fn})
+        mode_txt = '全功率最快升温(SPr=0, OPH=100)' if full_power else '%.1f°C/min' % rate
+        push_alert('实验启动：升温到 %.0f°C (%s) → 保温 %g min → 冷却到 %.0f°C'
+                   % (target, mode_txt, hold, coolto), pv0, 'phase')
+        return jsonify({'ok': True, 'msg': '实验已启动', 'logfile': fn,
+                        'full_power': full_power, 'orig_oph': orig_oph})
 
 
 @app.route('/api/control/stop', methods=['POST'])

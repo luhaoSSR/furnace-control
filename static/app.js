@@ -220,12 +220,22 @@
   function estimate(){
     const tgt=+$('inTarget').value||0, rate=+$('inRate').value||1;
     const pv=parseFloat($('pvVal').textContent)||25;
-    const ramp=Math.max(0,(tgt-pv)/rate);
-    $('estText').textContent = '预计：升温约 '+ramp.toFixed(0)+' min + 保温 '+($('inHold').value||0)+' min + 随炉冷却';
+    const full=$('inFullPower').checked;
+    $('inRate').disabled = full;
+    let txt;
+    if(full){
+      txt='预计：⚡ 全功率最快升温（不设速率上限，实际约 20–30 °C/min）到 '+tgt.toFixed(0)+' °C + 保温 '+($('inHold').value||0)+' min + 随炉冷却';
+    }else{
+      const ramp=Math.max(0,(tgt-pv)/rate);
+      txt='预计：升温约 '+ramp.toFixed(0)+' min + 保温 '+($('inHold').value||0)+' min + 随炉冷却';
+    }
+    $('estText').textContent = txt;
   }
   async function startRun(){
+    const full=$('inFullPower').checked;
     const body={
       target_c:+$('inTarget').value, rate_cpm:+$('inRate').value,
+      full_power:full,
       hold_min:+$('inHold').value, cool_to:+$('inCool').value,
       max_run_min:+$('inMaxRun').value,
       alert1_c:+$('inA1').value||0, alert1_msg:$('inA1Msg').value,
@@ -323,6 +333,7 @@
     $('exportModal').onclick = e=>{ if(e.target===$('exportModal')) closeExportModal(); };
     $('btnClearLog').onclick = ()=>{ $('eventLog').innerHTML='<div class="log-empty">暂无事件</div>'; };
     ['inTarget','inRate','inHold','inCool'].forEach(id=>$(id).addEventListener('input',estimate));
+    $('inFullPower').addEventListener('change',estimate);
     window.addEventListener('resize', ()=>{
       drawChart('liveChart', livePts, false);
       if(histPoints) drawChart('historyChart', histPoints, true);
