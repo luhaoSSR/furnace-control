@@ -104,9 +104,20 @@
             <span>&#9889; 全功率最快升温 <small>（SPr=0 阶跃 + 功率100%，忽略升温速率）</small></span>
           </label>
         </div>
-        <div class="row">
-          <label>冷却目标 <small>&deg;C（随炉冷却到此温度结束）</small></label>
-          <input id="inCool" type="number" value="40" min="1" max="1000" step="1">
+        <div class="row-2">
+          <div>
+            <label>冷却目标 <small>&deg;C（冷却到此温度结束）</small></label>
+            <input id="inCool" type="number" value="40" min="1" max="1000" step="1">
+          </div>
+          <div>
+            <label>冷却方式 <small>（写入文件名）</small></label>
+            <select id="inCoolMode" class="port-select">
+              <option value="随炉冷">随炉冷</option>
+              <option value="空冷">空冷</option>
+              <option value="风冷">风冷</option>
+              <option value="水冷">水冷</option>
+            </select>
+          </div>
         </div>
         <div class="row-2">
           <div>

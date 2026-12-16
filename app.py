@@ -302,6 +302,7 @@ def _step_state_machine(pv, sv, mv):
             RUN['phase'] = 'done'
             push_alert('实验完成：降到 %.1f°C' % pv, pv, 'done')
             _restore_params()
+            _finalize_run_name()
 
     if el >= RUN.get('max_run_min', 300) * 60:
         RUN['active'] = False; RUN['abort'] = 'MaxRunMin'
@@ -326,6 +327,56 @@ def _restore_params():
         time.sleep(0.15)
     push_alert('参数已恢复（Pno=50, SPr=0, SV=0, AUTO/stop%s）'
                % (', OPH=%d' % orig if orig is not None else ''), None, 'phase')
+
+
+_CN_NUM = ['零','一','二','三','四','五','六','七','八','九','十']
+def _cn_number(n):
+    """1->一, 10->十, 11->十一 ... 29->二十九."""
+    if n <= 10: return _CN_NUM[n]
+    if n < 20: return '十' + _CN_NUM[n - 10]
+    t, o = divmod(n, 10)
+    return _CN_NUM[t] + '十' + ('' if o == 0 else _CN_NUM[o])
+
+
+def _finalize_run_name():
+    """Rename the finished run CSV to:
+    YYYYMMDD-HHMMSS-第N炉-<peak>℃-<hold>min-<heat>-<cool>.csv
+    Called once when a run reaches phase 'done'.
+    """
+    src = RUN.get('logfile')
+    if not src or not os.path.exists(src):
+        return
+    try:
+        peak = 0.0; hold_times = []
+        with open(src, encoding='utf-8', errors='ignore') as f:
+            for row in csv.reader(f):
+                try:
+                    if len(row) < 5: continue
+                    t = float(row[0]); pv = float(row[1]); ph = row[4]
+                    if pv > peak: peak = pv
+                    if ph == 'hold': hold_times.append(t)
+                except (ValueError, IndexError):
+                    continue
+        hold_min = (max(hold_times) - min(hold_times)) / 60.0 if len(hold_times) > 1 else 0.0
+        start = datetime.datetime.fromtimestamp(RUN['start_ts'])
+        date_str = start.strftime('%Y%m%d')
+        time_str = start.strftime('%H%M%S')
+        # ordinal = number of already-named runs on the same date + 1
+        day_files = [fn for fn in os.listdir(DATA)
+                     if fn.startswith(date_str) and fn.endswith('.csv')]
+        ordinal = len(day_files) + 1
+        heat = '全功率' if RUN.get('full_power') else '程序控制'
+        cool = RUN.get('cool_mode') or '随炉冷'
+        peak_s = ('%d' % round(peak)) + '℃'
+        hold_s = ('%g' % round(hold_min)) + 'min'
+        name = '%s-%s-第%s炉-%s-%s-%s-%s.csv' % (
+            date_str, time_str, _cn_number(ordinal), peak_s, hold_s, heat, cool)
+        dst = os.path.join(DATA, name)
+        os.rename(src, dst)
+        RUN['logfile'] = dst
+        push_alert('数据已归档：%s' % name, None, 'phase')
+    except Exception as e:
+        push_alert('数据归档失败（保留原文件名）：%s' % e, None, 'error')
 
 
 # ================= startup / shutdown =================
@@ -432,6 +483,9 @@ def api_control_start():
         coolto = float(d.get('cool_to', 40))
         maxrun = int(d.get('max_run_min', 300))
         full_power = bool(d.get('full_power', False))
+        cool_mode = d.get('cool_mode', '随炉冷') or '随炉冷'
+        if cool_mode not in ('随炉冷', '空冷', '风冷', '水冷'):
+            cool_mode = '随炉冷'
         pv0 = STATE['pv'] or 25
         if not (0 < target <= 1200): return jsonify({'ok':False,'msg':'目标温度超出范围'})
         # full-power mode: SPr=0 -> setpoint step -> instrument ramps at max rate;
@@ -467,7 +521,7 @@ def api_control_start():
             'active': True, 'phase': 'ramp', 'start_ts': time.time(),
             'elapsed_s': 0, 'logfile': logpath, 'target_c': target,
             'hold_min': hold, 'cool_to': coolto, 'max_run_min': maxrun,
-            'full_power': full_power, 'orig_oph': orig_oph,
+            'full_power': full_power, 'orig_oph': orig_oph, 'cool_mode': cool_mode,
             'alert1_c': float(d.get('alert1_c', 0) or 0),
             'alert1_msg': d.get('alert1_msg', '请操作'),
             'alert2_c': int(d.get('alert2_c', 0) or 0),

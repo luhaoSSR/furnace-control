@@ -237,6 +237,7 @@
       target_c:+$('inTarget').value, rate_cpm:+$('inRate').value,
       full_power:full,
       hold_min:+$('inHold').value, cool_to:+$('inCool').value,
+      cool_mode:$('inCoolMode').value,
       max_run_min:+$('inMaxRun').value,
       alert1_c:+$('inA1').value||0, alert1_msg:$('inA1Msg').value,
       alert2_c:+$('inA2').value||0, alert2_msg:$('inA2Msg').value
